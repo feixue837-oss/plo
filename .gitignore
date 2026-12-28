@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.env
+.venv/
+venv/
+polymarket_scan/
+scans/
+*.json
+!config.json
+!*config*.json
+.DS_Store

@@ -2,6 +2,8 @@
 
 Read-only Python tools for watching Polymarket markets and checking Ethereum / Polygon JSON-RPC endpoints. Standard library only. No API keys in the repo, and no order placement.
 
+系统设计、数据分层、扫描规则、快照归档和免费额度说明见 [设计.md](设计.md)。
+
 ## What `polymarket_scanner.py` scans
 
 `polymarket_scanner.py` pulls live market data and flags anomalies:

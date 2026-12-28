@@ -5,5 +5,6 @@ __pycache__/
 venv/
 polymarket_scan/
 scans/
+snapshots/
 *.json
 .DS_Store

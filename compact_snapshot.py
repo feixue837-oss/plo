@@ -23,10 +23,11 @@ INDEX_PATH = Path("data/index.json")
 SPORTS = re.compile(
     r"\b(nba|nfl|mlb|nhl|mls|epl|ufc|ncaa|fifa|atp|wta|pga|f1|wnba|nbl|kbo|"
     r"dota|lol|valorant|cs2|csgo|iem|blast|pgl|fc)\b|"
-    r"vs\.|spread:|o/u |both teams|game \d|bo[135]|premier league|"
+    r"vs\.|\bvs\b|spread:|o/u |both teams|game \d|bo[135]|premier league|"
     r"la liga|serie a|bundesliga|world cup|super bowl|stanley cup|"
     r"march madness|formula 1|grand prix|big bash|counter-strike|"
-    r"league of legends|esport|exact score|win on 20",
+    r"league of legends|esport|exact score|win on 20|"
+    r"w\d{2} |itf |challenger",
     re.I,
 )
 GEO = re.compile(
@@ -124,13 +125,13 @@ def compact_markets(raw: dict[str, Any]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     seen: set[str] = set()
 
-    def add(question: str, outcomes: list[Any], prices: list[Any], volume: Any, change: Any, url: str) -> None:
+    def add(question: str, outcomes: list[Any], prices: list[Any], volume: Any, change: Any, url: str, image: str = "") -> None:
         key = (url or "") + "|" + (question or "")
         if not question or key in seen:
             return
         seen.add(key)
         outcome, prob = featured_outcome(outcomes, prices)
-        rows.append({
+        row = {
             "q": question,
             "o": outcome,
             "p": rnd(prob, 4),
@@ -138,7 +139,10 @@ def compact_markets(raw: dict[str, Any]) -> list[dict[str, Any]]:
             "chg": rnd(change, 4),
             "cat": categorize(question),
             "url": url or "",
-        })
+        }
+        if image:
+            row["img"] = image
+        rows.append(row)
 
     for m in raw.get("markets") or []:
         add(
@@ -148,6 +152,7 @@ def compact_markets(raw: dict[str, Any]) -> list[dict[str, Any]]:
             m.get("volume_24h"),
             m.get("one_day_price_change"),
             str(m.get("url") or ""),
+            str(m.get("image") or ""),
         )
 
     # Older raw dumps have no markets list. Rebuild from movers, books, and binary rows.
@@ -211,6 +216,13 @@ def outcome_lookup(raw: dict[str, Any]) -> dict[str, tuple[str, float | None]]:
     return found
 
 
+def image_for(raw: dict[str, Any], question: str, url: str) -> str:
+    for m in raw.get("markets") or []:
+        if (url and m.get("url") == url) or (question and m.get("question") == question):
+            return str(m.get("image") or "")
+    return ""
+
+
 def compact_books(raw: dict[str, Any]) -> list[dict[str, Any]]:
     source = raw.get("imbalances") or raw.get("spreads") or []
     lookup = outcome_lookup(raw)
@@ -228,7 +240,7 @@ def compact_books(raw: dict[str, Any]) -> list[dict[str, Any]]:
         price = m.get("outcome_price")
         if price is None:
             price = guessed_price if guessed_price is not None else m.get("mid")
-        rows.append({
+        row = {
             "q": question,
             "o": str(outcome),
             "p": rnd(price, 4),
@@ -244,7 +256,11 @@ def compact_books(raw: dict[str, Any]) -> list[dict[str, Any]]:
             "vol": rnd(m.get("volume_24h"), 2),
             "cat": categorize(question),
             "url": url,
-        })
+        }
+        image = image_for(raw, question, url)
+        if image:
+            row["img"] = image
+        rows.append(row)
     return rows
 
 
@@ -252,7 +268,7 @@ def compact_trades(raw: dict[str, Any], limit: int = 40) -> list[dict[str, Any]]
     rows = []
     for t in (raw.get("trades") or [])[:limit]:
         title = str(t.get("title") or "")
-        rows.append({
+        row = {
             "q": title,
             "o": str(t.get("outcome") or ""),
             "side": str(t.get("side") or ""),
@@ -261,7 +277,11 @@ def compact_trades(raw: dict[str, Any], limit: int = 40) -> list[dict[str, Any]]
             "t": t.get("timestamp_pst") or "",
             "cat": categorize(title),
             "url": str(t.get("url") or ""),
-        })
+        }
+        image = image_for(raw, title, str(t.get("url") or ""))
+        if image:
+            row["img"] = image
+        rows.append(row)
     return rows
 
 
@@ -271,7 +291,7 @@ def compact_movers(raw: dict[str, Any], limit: int = 20) -> list[dict[str, Any]]
         question = str(m.get("question") or "")
         prices = m.get("outcome_prices") or []
         outcome, prob = featured_outcome(["Yes", "No"], prices)
-        rows.append({
+        row = {
             "q": question,
             "o": outcome,
             "p": rnd(prob, 4),
@@ -279,7 +299,11 @@ def compact_movers(raw: dict[str, Any], limit: int = 20) -> list[dict[str, Any]]
             "vol": rnd(m.get("volume_24h"), 2),
             "cat": categorize(question),
             "url": str(m.get("url") or ""),
-        })
+        }
+        image = image_for(raw, question, str(m.get("url") or ""))
+        if image:
+            row["img"] = image
+        rows.append(row)
     return rows
 
 

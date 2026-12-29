@@ -314,6 +314,7 @@ def summarize_markets(markets: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "one_day_price_change": fnum(m.get("oneDayPriceChange")),
             "url": event_url(event_slug(m)),
             "neg_risk": bool(m.get("negRisk")),
+            "image": m.get("icon") or m.get("image") or "",
         })
     return rows
 

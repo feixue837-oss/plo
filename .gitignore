@@ -6,5 +6,6 @@ venv/
 polymarket_scan/
 scans/
 snapshots/
-*.json
+dist/
+*.raw.json
 .DS_Store

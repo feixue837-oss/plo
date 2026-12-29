@@ -1,0 +1,35 @@
+name: Verify scanner on pull request
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run public Polymarket scan
+        run: python3 polymarket_scanner.py --json /tmp/scan.raw.json
+
+      - name: Compact and validate without writing history
+        run: python3 compact_snapshot.py --in /tmp/scan.raw.json --out /tmp/scan.compact.json --validate --no-index
+
+      - name: Build dashboard from stored snapshots
+        run: python3 build_site.py --out /tmp/dist
+
+      - name: Confirm the built site has data
+        run: |
+          test -f /tmp/dist/index.html
+          test -f /tmp/dist/data/index.json
+          python3 -c "import json; d=json.load(open('/tmp/dist/data/index.json')); assert d['count']>=1, d"

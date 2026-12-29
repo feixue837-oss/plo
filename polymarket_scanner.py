@@ -299,6 +299,25 @@ def scan_negrisk(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return rows
 
 
+def summarize_markets(markets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    rows = []
+    for m in markets:
+        outs = [str(x) for x in jload(m.get("outcomes"))]
+        prices = [fnum(x) for x in jload(m.get("outcomePrices"))]
+        rows.append({
+            "question": m.get("question"),
+            "outcomes": outs,
+            "outcome_prices": prices,
+            "best_bid": fnum(m.get("bestBid")),
+            "best_ask": fnum(m.get("bestAsk")),
+            "volume_24h": fnum(m.get("volume24hr")),
+            "one_day_price_change": fnum(m.get("oneDayPriceChange")),
+            "url": event_url(event_slug(m)),
+            "neg_risk": bool(m.get("negRisk")),
+        })
+    return rows
+
+
 def scan_movers(markets: list[dict[str, Any]], min_vol: float) -> list[dict[str, Any]]:
     rows = []
     for m in markets:
@@ -364,8 +383,13 @@ def scan_spreads_imbalances(selected: list[dict[str, Any]], books: dict[str, dic
         ratio = (bid_usd / ask_usd) if ask_usd > 0 else None
         imb = ((bid_usd - ask_usd) / (bid_usd + ask_usd)) if (bid_usd + ask_usd) > 0 else None
         ratio5 = (d["bid_depth_usd_top5"] / d["ask_depth_usd_top5"]) if d["ask_depth_usd_top5"] > 0 else None
+        outs = [str(x) for x in jload(m.get("outcomes"))]
+        prices = jload(m.get("outcomePrices"))
         rows.append({
             "question": m.get("question"),
+            "outcome": outs[0] if outs else None,
+            "outcomes": outs,
+            "outcome_price": fnum(prices[0]) if prices else None,
             "best_bid": d["best_bid"],
             "best_ask": d["best_ask"],
             "mid": round(mid, 4),
@@ -510,6 +534,7 @@ def main() -> int:
         "book_markets_missing": missing_books,
         "clob_books_returned": len(books),
         "errors": errors,
+        "markets": summarize_markets(markets),
         "binary": binary,
         "negrisk": negrisk,
         "movers": movers,

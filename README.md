@@ -25,7 +25,7 @@ The scheduled GitHub Actions scan uses only these free public APIs. It does not 
 
 Workflow [`.github/workflows/scan.yml`](.github/workflows/scan.yml) runs:
 
-- every 4 hours (`cron: 0 */4 * * *`)
+- every 4 hours, 17 minutes past the hour (`cron: 17 */4 * * *`)
 - when you click **Run workflow**
 - once when a change lands on `main`
 

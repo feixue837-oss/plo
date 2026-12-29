@@ -1,10 +1,13 @@
-const CATEGORIES = ["全部", "国际地缘", "宏观选举", "体育电竞", "科技人物", "其他"];
+const CATEGORIES = ["全部", "国际地缘", "宏观选举", "体育电竞", "科技人物", "加密货币", "其他"];
+const INITIAL_MARKET_LIMIT = 8;
 
 const state = {
   index: null,
   snap: null,
   category: "全部",
   signal: "trades",
+  showNearCertain: false,
+  expanded: false,
 };
 
 function escapeHtml(value) {
@@ -19,8 +22,33 @@ function escapeHtml(value) {
 function money(n) {
   const x = Number(n);
   if (!Number.isFinite(x)) return "—";
-  if (Math.abs(x) >= 10000) return "$" + (x / 10000).toFixed(1) + " 万";
-  return "$" + x.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  const abs = Math.abs(x);
+  if (abs >= 100000000) return (x / 100000000).toFixed(1) + " 亿美元";
+  if (abs >= 10000) return (x / 10000).toFixed(1) + " 万美元";
+  return Math.round(x).toLocaleString("zh-CN") + " 美元";
+}
+
+function volumeLabel(n) {
+  return "24h 成交量 " + money(n);
+}
+
+function isNearCertain(row) {
+  const p = Number(row && row.p);
+  return Number.isFinite(p) && (p < 0.03 || p > 0.97);
+}
+
+function eventKey(row) {
+  return row.url || row.q || "";
+}
+
+function onePerEvent(rows) {
+  const best = new Map();
+  (rows || []).forEach((row) => {
+    const key = eventKey(row);
+    const prev = best.get(key);
+    if (!prev || (Number(row.vol) || 0) > (Number(prev.vol) || 0)) best.set(key, row);
+  });
+  return Array.from(best.values()).sort((a, b) => (Number(b.vol) || 0) - (Number(a.vol) || 0));
 }
 
 function pct(p) {
@@ -53,6 +81,12 @@ function filtered(rows) {
   return (rows || []).filter((row) => row.cat === state.category);
 }
 
+function overviewMarkets() {
+  let rows = filtered(state.snap.markets);
+  if (!state.showNearCertain) rows = rows.filter((row) => !isNearCertain(row));
+  return onePerEvent(rows);
+}
+
 async function loadJson(path) {
   const res = await fetch(path, { cache: "no-store" });
   if (!res.ok) throw new Error("无法读取 " + path);
@@ -61,16 +95,18 @@ async function loadJson(path) {
 
 function renderFilters() {
   const box = document.getElementById("category-filters");
+  const visible = overviewMarketsForCounts();
   box.innerHTML = CATEGORIES.map((name) => {
     const count = name === "全部"
-      ? (state.snap.markets || []).length
-      : (state.snap.markets || []).filter((m) => m.cat === name).length;
+      ? visible.length
+      : visible.filter((m) => m.cat === name).length;
     const active = state.category === name ? " active" : "";
     return `<button type="button" class="${active}" data-cat="${escapeHtml(name)}">${escapeHtml(name)} ${count}</button>`;
   }).join("");
   box.querySelectorAll("button").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.category = btn.getAttribute("data-cat");
+      state.expanded = false;
       renderAll();
     });
   });
@@ -93,13 +129,31 @@ function renderFilters() {
   });
 }
 
+function overviewMarketsForCounts() {
+  const previous = state.category;
+  state.category = "全部";
+  const rows = overviewMarkets();
+  state.category = previous;
+  return rows;
+}
+
 function renderMarkets() {
-  const rows = filtered(state.snap.markets).slice(0, 16);
+  const allRows = overviewMarkets();
+  const rows = state.expanded ? allRows : allRows.slice(0, INITIAL_MARKET_LIMIT);
   const bars = document.getElementById("market-bars");
   const table = document.getElementById("market-table");
+  const note = document.getElementById("overview-note");
+  const expand = document.getElementById("expand-markets");
+  const hiddenNear = filtered(state.snap.markets).filter(isNearCertain).length;
+  note.textContent = state.showNearCertain
+    ? "当前显示接近确定的市场。同一事件只保留成交量最高的一条。"
+    : "默认隐藏概率低于 3% 或高于 97% 的市场" +
+      (hiddenNear ? "（本次藏起 " + hiddenNear + " 条）" : "") +
+      "。同一事件只保留成交量最高的一条。";
   if (!rows.length) {
-    bars.innerHTML = `<p class="empty">这个分类在本次快照里没有市场。</p>`;
+    bars.innerHTML = `<p class="empty">这个分类在本次快照里没有可展示的市场。</p>`;
     table.innerHTML = "";
+    expand.hidden = true;
     return;
   }
   bars.innerHTML = rows.map((m) => {
@@ -107,7 +161,7 @@ function renderMarkets() {
     return `<div class="bar-row">
       <div class="bar-meta">
         <span>${escapeHtml(m.q)}</span>
-        <span>${escapeHtml(outcomeText(m.o, m.p))} · ${escapeHtml(money(m.vol))}</span>
+        <span>${escapeHtml(outcomeText(m.o, m.p))} · ${escapeHtml(volumeLabel(m.vol))}</span>
       </div>
       <div class="track"><div class="fill" style="width:${width}%"></div></div>
     </div>`;
@@ -116,10 +170,16 @@ function renderMarkets() {
     <td>${escapeHtml(m.q)}</td>
     <td>${escapeHtml(m.cat)}</td>
     <td>${escapeHtml(outcomeText(m.o, m.p))}</td>
-    <td>${escapeHtml(money(m.vol))}</td>
+    <td>${escapeHtml(volumeLabel(m.vol))}</td>
     <td>${escapeHtml(signedPct(m.chg))}</td>
     <td>${m.url ? `<a href="${escapeHtml(m.url)}" target="_blank" rel="noopener noreferrer">打开</a>` : "—"}</td>
   </tr>`).join("");
+  if (allRows.length > INITIAL_MARKET_LIMIT) {
+    expand.hidden = false;
+    expand.textContent = state.expanded ? "收起市场列表" : "展开更多市场（还有 " + (allRows.length - INITIAL_MARKET_LIMIT) + " 条）";
+  } else {
+    expand.hidden = true;
+  }
 }
 
 function renderImbalances() {
@@ -194,7 +254,7 @@ function renderSignals() {
           <td>${escapeHtml(outcomeText(s.o, s.p))}</td>
           <td>${escapeHtml((s.bid ?? "—") + " / " + (s.ask ?? "—"))}</td>
           <td>${escapeHtml((s.spr_c ?? "—") + "¢")}</td>
-          <td>${escapeHtml(money(s.vol))}</td>
+          <td>${escapeHtml(volumeLabel(s.vol))}</td>
           <td>${s.url ? `<a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer">打开</a>` : "—"}</td>
         </tr>`).join("")}
       </tbody>
@@ -205,7 +265,7 @@ function renderLinks() {
   const picks = [];
   const seen = new Set();
   const pool = []
-    .concat(filtered(state.snap.markets).slice(0, 4))
+    .concat(overviewMarkets().slice(0, 4))
     .concat(filtered(state.snap.books).slice().sort((a, b) => Math.abs(b.imb || 0) - Math.abs(a.imb || 0)).slice(0, 3))
     .concat(filtered(state.snap.trades).slice(0, 3));
   pool.forEach((item) => {
@@ -252,6 +312,15 @@ async function boot() {
     select.addEventListener("change", () => {
       const entry = snaps.find((s) => s.file === select.value);
       if (entry) loadSnapshot(entry);
+    });
+    document.getElementById("show-near-certain").addEventListener("change", (ev) => {
+      state.showNearCertain = ev.target.checked;
+      state.expanded = false;
+      renderAll();
+    });
+    document.getElementById("expand-markets").addEventListener("click", () => {
+      state.expanded = !state.expanded;
+      renderMarkets();
     });
     await loadSnapshot(snaps[0]);
   } catch (err) {

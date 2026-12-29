@@ -46,12 +46,17 @@ MACRO = re.compile(
     r"clarity act",
     re.I,
 )
+CRYPTO = re.compile(
+    r"bitcoin|\bbtc\b|ethereum|\beth\b|crypto|satoshi|hyperliquid|"
+    r"solana|\bsol\b|dogecoin|\bxrp\b|binance|stablecoin|usdc|usdt|"
+    r"\$[0-9][0-9,]*(?:\.[0-9]+)?\s*(?:k|m)?\b.*\b(bitcoin|btc|eth|ethereum|solana)",
+    re.I,
+)
 TECH = re.compile(
     r"musk|elon|tweet|openai|grok|apple|google|tesla|nvidia|microsoft|"
-    r"amazon|\bmeta\b|\bai\b|bitcoin|crypto|ethereum|satoshi|mistral|"
-    r"anthropic|chatgpt|iphone|spacex|starship|tiktok|youtube|"
-    r"album|movie|oscar|box office|spotify|ornn|jensen huang|"
-    r"hyperliquid|rental price|gpu",
+    r"amazon|\bmeta\b|\bai\b|mistral|anthropic|chatgpt|iphone|spacex|"
+    r"starship|tiktok|youtube|album|movie|oscar|box office|spotify|"
+    r"ornn|jensen huang|rental price|gpu",
     re.I,
 )
 
@@ -78,6 +83,8 @@ def categorize(title: str) -> str:
         return "国际地缘"
     if MACRO.search(text):
         return "宏观选举"
+    if CRYPTO.search(text):
+        return "加密货币"
     if TECH.search(text):
         return "科技人物"
     return "其他"

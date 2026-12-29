@@ -4,95 +4,78 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Polymarket 现实世界透视图</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="hero">
-    <p class="eyebrow">只读观察 · 公共免费 API · 不下单</p>
-    <h1>Polymarket 现实世界透视图</h1>
-    <p class="lede" id="lede">正在读取已保存的扫描快照…</p>
-    <div class="toolbar">
-      <label class="picker">
-        <span>查看哪一次扫描</span>
+  <header class="masthead">
+    <div class="masthead-top">
+      <p class="kicker">Polymarket · 只读观察</p>
+      <label class="history">
+        <span>历史扫描</span>
         <select id="snapshot-select" aria-label="选择历史扫描快照"></select>
       </label>
-      <p class="clock" id="clock"></p>
     </div>
+    <h1>现实世界透视图</h1>
+    <p class="deck" id="deck">正在读取已保存的扫描…</p>
   </header>
 
   <main>
-    <details class="card explain">
-      <summary>这些数字在说什么</summary>
-      <ul>
-        <li><strong>隐含概率</strong>：价格 0.80 表示市场上大家愿意用大约 80 美分买“这件事会发生”的那一侧。它是报价，不是保证。</li>
-        <li><strong>24 小时成交量</strong>：过去一天这个市场成交了多少美元。量大，说明更多人在交易这个题目。</li>
-        <li><strong>订单簿深度</strong>：最优买价 / 卖价附近 5 美分范围内，真实挂着的买单和卖单金额。旁边会同时写出当前概率，以及这个概率指的是哪一个结果。</li>
-        <li><strong>大额成交</strong>：单笔名义金额至少 5,000 美元的成交。这里只记录方向、结果名称和价格，不推断交易者动机。</li>
-        <li><strong>宽价差</strong>：买一价和卖一价之间的空档。空档越大，立刻成交的成本通常越高。</li>
-      </ul>
-      <p class="note">市场标题保持 Polymarket 原文。时间一律显示为美国太平洋时间，并标注 America/Los_Angeles。</p>
-    </details>
+    <section class="highlights" id="highlights" aria-label="本次扫描要点"></section>
 
-    <section class="card">
-      <div class="section-head">
-        <div>
-          <h2>现实世界正在交易什么</h2>
-          <p class="caption">条越长，表示该结果当前报价越高。每条都写明概率对应的结果名称。</p>
-        </div>
+    <section class="block">
+      <div class="block-head">
+        <h2>市场</h2>
         <div class="filters" id="category-filters" role="tablist" aria-label="市场分类"></div>
       </div>
-      <div class="overview-tools">
+      <div class="tools">
         <label class="toggle">
           <input type="checkbox" id="show-near-certain">
-          <span>显示接近确定的市场（概率低于 3% 或高于 97%）</span>
+          <span>显示接近确定的市场（低于 3% 或高于 97%）</span>
         </label>
-        <p class="caption" id="overview-note"></p>
       </div>
-      <div id="market-bars" class="bars"></div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>市场原文</th>
-              <th>分类</th>
-              <th>当前概率</th>
-              <th>24h 成交量</th>
-              <th>24h 变动</th>
-              <th>原页面</th>
-            </tr>
-          </thead>
-          <tbody id="market-table"></tbody>
-        </table>
+      <div class="list-head market-head" aria-hidden="true">
+        <span>市场</span>
+        <span>概率</span>
+        <span>24小时变动</span>
+        <span>成交量</span>
       </div>
-      <button type="button" class="expand-btn" id="expand-markets" hidden>展开更多市场</button>
+      <div id="market-list" class="market-list"></div>
+      <button type="button" class="more" id="expand-markets" hidden>展开更多</button>
     </section>
 
-    <section class="card">
-      <h2>盘口失衡：买盘深度 vs 卖盘深度</h2>
-      <p class="caption">统计最优买卖价附近 ±5¢ 的挂单美元金额。每一行都同时给出该结果的当前概率，避免只看深度、不知道价格。</p>
-      <div id="imbalance-list" class="imbalance-list"></div>
-    </section>
-
-    <section class="card">
-      <div class="section-head">
-        <div>
-          <h2>大额成交与宽价差</h2>
-          <p class="caption">切换查看近期大额成交，或买卖差价最大的盘口。</p>
+    <div class="split">
+      <section class="block">
+        <div class="block-head">
+          <h2>盘口深度</h2>
         </div>
-        <div class="filters" id="signal-filters"></div>
-      </div>
-      <div id="signal-panel"></div>
-    </section>
+        <div id="depth-list" class="depth-list"></div>
+      </section>
 
-    <section class="card">
-      <h2>打开 Polymarket 原页面</h2>
-      <p class="caption">下面链接来自本次快照里成交量靠前、或盘口信号较明显的市场。</p>
-      <div id="link-cards" class="link-cards"></div>
-    </section>
+      <section class="block">
+        <div class="block-head">
+          <h2>成交与价差</h2>
+          <div class="filters" id="signal-filters"></div>
+        </div>
+        <div id="signal-panel"></div>
+      </section>
+    </div>
+
+    <details class="glossary">
+      <summary>名词说明</summary>
+      <dl>
+        <div><dt>概率</dt><dd>价格 0.80 表示市场愿意用大约 80 美分买这一侧，可看成当前报价。</dd></div>
+        <div><dt>24小时变动</dt><dd>过去一天该结果价格的涨跌，单位是百分点。</dd></div>
+        <div><dt>买盘 / 卖盘</dt><dd>最优价附近 5 美分内挂着的买单和卖单金额。</dd></div>
+        <div><dt>价差</dt><dd>买一价和卖一价之间的空档。空档越大，立刻成交通常越贵。</dd></div>
+      </dl>
+    </details>
   </main>
 
   <footer>
-    <p>数据来源：Polymarket Gamma API、CLOB API、Data API v2。本页只展示已存入仓库的快照，不会在浏览器里重新请求这些接口。</p>
+    <p>标题保持 Polymarket 原文。</p>
   </footer>
   <script src="app.js"></script>
 </body>
